@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ollama AI Chat - RallyRag</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(-45deg, #1e1b4b, #312e81, #1e1b4b, #0f172a);
+            background-size: 400% 400%;
+            animation: gradientBG 15s ease infinite;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: #f8fafc;
+        }
+
+        @keyframes gradientBG {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            border-radius: 1.5rem;
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .glass-panel:hover {
+            box-shadow: 0 25px 60px -10px rgba(0, 0, 0, 0.6);
+        }
+
+        .chat-container {
+            height: 80vh;
+            width: 90vw;
+            max-width: 1200px;
+            display: flex;
+        }
+
+        .sidebar {
+            width: 300px;
+            background: rgba(15, 23, 42, 0.4);
+            border-right: 1px solid rgba(255, 255, 255, 0.05);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .main-chat {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .message {
+            max-width: 80%;
+            margin-bottom: 1rem;
+            padding: 1rem 1.25rem;
+            border-radius: 1.25rem;
+            line-height: 1.5;
+            position: relative;
+            animation: fadeInUp 0.3s ease forwards;
+            opacity: 0;
+            transform: translateY(10px);
+        }
+
+        @keyframes fadeInUp {
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .message.bot {
+            align-self: flex-start;
+            background: rgba(30, 41, 59, 0.8);
+            border-bottom-left-radius: 0.25rem;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .message.user {
+            align-self: flex-end;
+            background: linear-gradient(135deg, #6366f1, #4f46e5);
+            border-bottom-right-radius: 0.25rem;
+            box-shadow: 0 4px 15px -3px rgba(79, 70, 229, 0.4);
+        }
+
+        .messages-area {
+            flex-grow: 1;
+            overflow-y: auto;
+            padding: 2rem;
+            display: flex;
+            flex-direction: column;
+            scroll-behavior: smooth;
+        }
+
+        .messages-area::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .messages-area::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+        }
+
+        .input-area {
+            padding: 1.5rem;
+            background: rgba(15, 23, 42, 0.5);
+            border-top: 1px solid rgba(255, 255, 255, 0.05);
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+        }
+
+        .input-field {
+            flex-grow: 1;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 9999px;
+            padding: 1rem 1.5rem;
+            color: white;
+            outline: none;
+            transition: all 0.2s ease;
+        }
+
+        .input-field:focus {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: rgba(99, 102, 241, 0.5);
+            box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.1);
+        }
+
+        .send-btn {
+            background: #4f46e5;
+            color: white;
+            width: 3.5rem;
+            height: 3.5rem;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            border: none;
+            outline: none;
+        }
+
+        .send-btn:hover {
+            background: #6366f1;
+            transform: scale(1.05);
+            box-shadow: 0 0 20px rgba(99, 102, 241, 0.5);
+        }
+        
+        .send-btn:active {
+            transform: scale(0.95);
+        }
+
+        .conversation-item {
+            padding: 1rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            cursor: pointer;
+            transition: background 0.2s ease;
+        }
+
+        .conversation-item:hover, .conversation-item.active {
+            background: rgba(255, 255, 255, 0.1);
+            border-left: 3px solid #6366f1;
+        }
+
+        /* Loading indicator */
+        .typing-indicator {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            padding: 12px 16px;
+            background: rgba(30, 41, 59, 0.8);
+            border-radius: 1rem;
+            border-bottom-left-radius: 0.25rem;
+            width: fit-content;
+            margin-bottom: 1rem;
+            opacity: 0;
+            display: none;
+        }
+
+        .typing-indicator.visible {
+            display: flex;
+            animation: fadeIn 0.3s ease forwards;
+        }
+
+        .dot {
+            width: 6px;
+            height: 6px;
+            background: #cbd5e1;
+            border-radius: 50%;
+            animation: bounce 1.4s infinite ease-in-out both;
+        }
+
+        .dot:nth-child(1) { animation-delay: -0.32s; }
+        .dot:nth-child(2) { animation-delay: -0.16s; }
+
+        @keyframes bounce {
+            0%, 80%, 100% { transform: scale(0); }
+            40% { transform: scale(1); }
+        }
+        
+        @keyframes fadeIn {
+            to { opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="glass-panel chat-container flex">
+        <!-- Sidebar -->
+        <div class="sidebar hidden md:flex">
+            <div class="p-6 border-b border-white/5 flex justify-between items-center">
+                <h2 class="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-indigo-400 to-purple-400">
+                    <i class="fa-solid fa-robot mr-2"></i> Rally AI
+                </h2>
+                <button id="new-chat-btn" class="p-2 rounded-lg bg-white/5 hover:bg-white/10 transition-colors">
+                    <i class="fa-solid fa-plus text-indigo-400"></i>
+                </button>
+            </div>
+            <div id="conversation-list" class="flex-grow overflow-y-auto">
+                <!-- Conversations will be injected here -->
+                <div class="p-6 text-center text-slate-400 text-sm">
+                    No past conversations.
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Chat Area -->
+        <div class="main-chat">
+            <!-- Header -->
+            <div class="h-20 border-b border-white/5 flex items-center px-8 bg-slate-900/30">
+                <div class="flex items-center gap-4">
+                    <div class="w-10 h-10 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-lg shadow-indigo-500/30">
+                        <i class="fa-solid fa-bolt text-white"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-semibold text-lg">Ollama Model (scb10x/llama3.1-typhoon2-8b-instruct)</h3>
+                        <div class="flex items-center gap-2 text-xs text-green-400">
+                            <span class="w-2 h-2 rounded-full bg-green-400 animate-pulse"></span>
+                            Online and ready
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Messages List -->
+            <div id="messages-area" class="messages-area">
+                <div class="flex flex-col items-center justify-center h-full text-center text-slate-400 space-y-4" id="welcome-state">
+                    <div class="w-20 h-20 bg-indigo-500/10 rounded-full flex items-center justify-center text-indigo-400 text-3xl mb-4">
+                        <i class="fa-solid fa-comment-dots"></i>
+                    </div>
+                    <h2 class="text-2xl font-bold text-white">Welcome to RallyRag AI</h2>
+                    <p class="max-w-md">Start a conversation below. The AI will respond using the local Ollama instance configured with your system.</p>
+                </div>
+                
+                <!-- Chat messages injected here -->
+                
+                <!-- Typing Indicator -->
+                <div id="typing-indicator" class="typing-indicator hidden mt-4">
+                    <div class="dot"></div>
+                    <div class="dot"></div>
+                    <div class="dot"></div>
+                </div>
+            </div>
+
+            <!-- Input Area -->
+            <div class="input-area">
+                <input type="text" id="chat-input" class="input-field" placeholder="Type your message here..." autocomplete="off">
+                <button id="send-btn" class="send-btn">
+                    <i class="fa-solid fa-paper-plane"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- The user context needs to be active. In this example, we'll try to use a static user ID 1 or fetch from a session -->
+    <script>
+        // Use a static User ID for now since auth might not be fully hooked up in the frontend
+        const USER_ID = 1; 
+        let currentConversationId = null;
+
+        const messagesArea = document.getElementById('messages-area');
+        const chatInput = document.getElementById('chat-input');
+        const sendBtn = document.getElementById('send-btn');
+        const newChatBtn = document.getElementById('new-chat-btn');
+        const welcomeState = document.getElementById('welcome-state');
+        const conversationList = document.getElementById('conversation-list');
+        const typingIndicator = document.getElementById('typing-indicator');
+
+        // Note: For full functionality, we'd need endpoints to fetch conversataions.
+        // We'll set up the basics here assuming standard DRF list endpoints.
+
+        async function createNewConversation() {
+            try {
+                // Ensure the user exists (Assuming unauthenticated API for demo or relying on session)
+                const res = await fetch('/api/chat/conversations/', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ user: USER_ID })
+                });
+                
+                if (res.ok) {
+                    const data = await res.json();
+                    currentConversationId = data.id;
+                    messagesArea.innerHTML = '';
+                    messagesArea.appendChild(typingIndicator); // Keep indicator in DOM
+                    welcomeState.style.display = 'none';
+                    return data.id;
+                } else {
+                    console.error("Failed to create conversation");
+                }
+            } catch (err) {
+                console.error("Error creating conversation", err);
+            }
+            return null;
+        }
+
+        function appendMessage(text, isUser) {
+            welcomeState.style.display = 'none';
+            const msgDiv = document.createElement('div');
+            msgDiv.className = `message ${isUser ? 'user' : 'bot'}`;
+            // Preserve line breaks
+            msgDiv.innerHTML = text.replace(/\n/g, '<br>');
+            
+            // Insert before typing indicator
+            messagesArea.insertBefore(msgDiv, typingIndicator);
+            scrollToBottom();
+        }
+
+        function scrollToBottom() {
+            messagesArea.scrollTop = messagesArea.scrollHeight;
+        }
+
+        async function loadConversations() {
+            try {
+                const res = await fetch('/api/chat/conversations/');
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data.length > 0) {
+                        conversationList.innerHTML = '';
+                        data.forEach(conv => {
+                            const date = new Date(conv.started_at).toLocaleDateString();
+                            const div = document.createElement('div');
+                            div.className = 'conversation-item';
+                            div.innerHTML = `<i class="fa-regular fa-message mr-2 text-indigo-400"></i> Conversation #${conv.id} <span class="text-xs text-slate-500 float-right">${date}</span>`;
+                            div.onclick = () => loadMessages(conv.id);
+                            conversationList.appendChild(div);
+                        });
+                    }
+                }
+            } catch (err) {
+                console.error("Error loading conversations", err);
+            }
+        }
+
+        async function loadMessages(conversationId) {
+            currentConversationId = conversationId;
+            messagesArea.innerHTML = '';
+            messagesArea.appendChild(typingIndicator);
+            welcomeState.style.display = 'none';
+            
+            try {
+                // DRF typically does not filter nested implicitly unless built that way.
+                // We will just fetch all messages and filter by conversation ID in JS or standard query filter.
+                const res = await fetch(`/api/chat/messages/?conversation=${conversationId}`);
+                if (res.ok) {
+                    const data = await res.json();
+                    // Filter if DRF didn't filter
+                    const filtered = data.filter(m => m.conversation === conversationId);
+                    filtered.forEach(msg => {
+                        appendMessage(msg.text, msg.sent_by_user);
+                    });
+                }
+            } catch (err) {
+                console.error("Error loading messages", err);
+            }
+        }
+
+        async function sendMessage() {
+            const text = chatInput.value.trim();
+            if (!text) return;
+
+            if (!currentConversationId) {
+                await createNewConversation();
+            }
+
+            // Append UI immediately
+            appendMessage(text, true);
+            chatInput.value = '';
+            
+            // Show typing indicator
+            typingIndicator.classList.add('visible');
+            scrollToBottom();
+
+            try {
+                // Determine user object correctly. If the API requires CSRF, it will fail unless passed.
+                // For this project assuming session-based auth is optional or disabled for API locally.
+                const res = await fetch('/api/chat/messages/', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        conversation: currentConversationId,
+                        text: text,
+                        sent_by_user: true
+                    })
+                });
+
+                if (res.ok) {
+                    const data = await res.json();
+                    
+                    // We expect DRF to respond with the created message.
+                    // But our view overrode perform_create, created the bot's response too!
+                    // So we must fetch the latest message to find the bot's reply.
+                    // Wait briefly for safety if DB takes time
+                    setTimeout(async () => {
+                        const replyRes = await fetch(`/api/chat/messages/?conversation=${currentConversationId}`);
+                        if (replyRes.ok) {
+                            const replies = await replyRes.json();
+                            const filtered = replies.filter(m => m.conversation === currentConversationId);
+                            // Get the last bot message
+                            const lastMsg = filtered[filtered.length - 1];
+                            typingIndicator.classList.remove('visible');
+                            if (lastMsg && !lastMsg.sent_by_user) {
+                                appendMessage(lastMsg.text, false);
+                            }
+                        } else {
+                            typingIndicator.classList.remove('visible');
+                        }
+                    }, 1000);
+                    
+                } else {
+                    typingIndicator.classList.remove('visible');
+                    appendMessage("⚠️ Error: Failed to send message to API.", false);
+                }
+
+            } catch (err) {
+                console.error(err);
+                typingIndicator.classList.remove('visible');
+                appendMessage("⚠️ Error: Network error occurred.", false);
+            }
+        }
+
+        sendBtn.addEventListener('click', sendMessage);
+        chatInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') sendMessage();
+        });
+
+        newChatBtn.addEventListener('click', () => {
+            currentConversationId = null;
+            messagesArea.innerHTML = '';
+            messagesArea.appendChild(typingIndicator);
+            welcomeState.style.display = 'flex';
+            messagesArea.appendChild(welcomeState);
+        });
+
+        // Init
+        loadConversations();
+    </script>
+</body>
+</html>
